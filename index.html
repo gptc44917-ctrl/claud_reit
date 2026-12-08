@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Рейтинг Маши</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6b4fd8">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1d1b24;--mut:#6d6a78;--line:#e4e0ee;--acc:#6b4fd8;--pos:#1e8e4e;--neg:#d23f4a;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#16141c;--card:#211e2a;--fg:#f0eef6;--mut:#a29fb0;--line:#332f3f;--acc:#9a84ff;--pos:#4cd08a;--neg:#ff7a85}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.w{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 2px}.s{color:var(--mut);font-size:13px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.big{display:flex;gap:10px}.big div{flex:1;text-align:center}.big b{display:block;font-size:34px}.big span{font-size:12px;color:var(--mut)}
+.p{color:var(--pos)}.n{color:var(--neg)}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);font:inherit;margin-bottom:8px}
+.r{display:flex;gap:8px}.r input{margin:0}
+button{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;padding:12px 16px}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#add{width:100%;margin-top:8px;background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+.t{display:flex;gap:6px}.t button{flex:1;padding:10px 4px}
+.i{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.i:first-child{border-top:0}
+.i small{display:block;color:var(--mut);font-size:12px}.i b{white-space:nowrap}
+.bn{background:var(--acc);color:#fff;border-radius:12px;padding:10px 12px;font-size:14px}
+.bk{display:flex;gap:8px}.bk button,.bk label{flex:1;text-align:center;border:1px solid var(--line);border-radius:12px;padding:12px 8px;font-size:14px;background:var(--bg)}
+</style></head><body><div class="w">
+<h1>Рейтинг Маши</h1><div class="s">Отсчёт с 07.12.2026 21:51</div>
+<div class="c big"><div><b id="tot">0</b><span>Общий рейтинг</span></div><div><b id="mon">0</b><span id="monl">Баланс месяца</span></div></div>
+<div id="bn" class="bn" hidden>Скоро конец месяца. Не забудь 30–31 числа открыть «Отчёт месяца».</div>
+<div class="c"><input id="tx" placeholder="Действие (что произошло)" maxlength="200">
+<div class="r"><button id="sp" class="on">+</button><button id="sm">−</button><input id="pt" type="number" inputmode="numeric" min="1" placeholder="Баллы"></div>
+<button id="add">Записать</button>
+<div class="s" style="margin-top:8px">Записи нельзя менять или удалять: настроение переменчиво, а дневник должен остаться честным.</div></div>
+<div class="t"><button data-v="log" class="on">Журнал</button><button data-v="month">Отчёт месяца</button><button data-v="year">Отчёт года</button></div>
+<div class="c" id="out"></div>
+<div class="c"><div class="bk"><button id="ex">Сохранить копию</button><label>Загрузить копию<input id="im" type="file" accept=".json" hidden></label></div>
+<div class="s" style="margin-top:8px">Записи хранятся только в этом телефоне. Если очистить данные приложения, они пропадут, поэтому иногда сохраняй копию.</div></div>
+</div>
+<script>
+const LS='mashaDiary',MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const $=id=>document.getElementById(id);let E=[],sign=1,view='log',selM=null,selY=null;
+const mk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const f=n=>n<0?'−'+Math.abs(n):(n>0?'+'+n:'0');
+const cl=n=>n<0?'n':(n>0?'p':'');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt=t=>new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const sum=a=>a.reduce((s,e)=>s+e.pts,0);
+const mlabel=k=>MN[+k.slice(5)-1]+' '+k.slice(0,4);
+function loadLocal(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(E))}catch(e){}}
+function merge(l){const m=new Map(E.map(e=>[e.id,e]));l.forEach(e=>{if(e&&e.id&&e.t&&e.text&&Number.isFinite(e.pts))m.set(String(e.id),{id:String(e.id),t:e.t,text:String(e.text),pts:e.pts})});E=[...m.values()].sort((a,b)=>a.t-b.t)}
+function list(a){return a.length?[...a].reverse().map(e=>'<div class="i"><div>'+esc(e.text)+'<small>'+dt(e.t)+'</small></div><b class="'+cl(e.pts)+'">'+f(e.pts)+'</b></div>').join(''):'<div class="s">Пока нет записей.</div>'}
+function rep(a,title){const p=sum(a.filter(e=>e.pts>0)),m=sum(a.filter(e=>e.pts<0));
+return '<b>'+title+'</b><div class="i"><span>Плюсы</span><b class="p">'+f(p)+'</b></div><div class="i"><span>Минусы</span><b class="n">'+f(m)+'</b></div><div class="i"><span>Итого за период</span><b class="'+cl(p+m)+'">'+f(p+m)+'</b></div><div class="s">Записей: '+a.length+'</div>'}
+function render(){const now=new Date(),cm=mk(now),mAll=E.filter(e=>mk(new Date(e.t))===cm);
+$('tot').textContent=f(sum(E));$('tot').className=cl(sum(E));$('mon').textContent=f(sum(mAll));$('mon').className=cl(sum(mAll));
+$('monl').textContent='Баланс: '+MN[now.getMonth()].toLowerCase();$('bn').hidden=now.getDate()<26;
+const o=$('out');
+if(view==='log'){o.innerHTML='<b>Журнал: '+mlabel(cm)+'</b>'+list(mAll)}
+else if(view==='month'){const ks=[...new Set([cm,...E.map(e=>mk(new Date(e.t)))])].sort().reverse();if(!selM||!ks.includes(selM))selM=cm;
+o.innerHTML='<select id="sel">'+ks.map(k=>'<option value="'+k+'"'+(k===selM?' selected':'')+'>'+mlabel(k)+'</option>').join('')+'</select>'+rep(E.filter(e=>mk(new Date(e.t))===selM),'Отчёт: '+mlabel(selM))+(selM===cm&&now.getDate()>=26?'<div class="s" style="margin-top:8px">Скоро конец месяца, не забудь запросить отчёт 30–31 числа.</div>':'')+'<div style="height:8px"></div>'+list(E.filter(e=>mk(new Date(e.t))===selM));
+$('sel').onchange=x=>{selM=x.target.value;render()}}
+else{const ys=[...new Set([String(now.getFullYear()),...E.map(e=>String(new Date(e.t).getFullYear()))])].sort().reverse();if(!selY||!ys.includes(selY))selY=ys[0];
+const a=E.filter(e=>String(new Date(e.t).getFullYear())===selY);let rows='';
+for(let i=1;i<=12;i++){const k=selY+'-'+String(i).padStart(2,'0'),s=a.filter(e=>mk(new Date(e.t))===k);if(s.length)rows+='<div class="i"><span>'+MN[i-1]+(k===cm?' (идёт, прошло дней: '+now.getDate()+')':'')+'</span><b class="'+cl(sum(s))+'">'+f(sum(s))+'</b></div>'}
+o.innerHTML='<select id="sel">'+ys.map(y=>'<option'+(y===selY?' selected':'')+'>'+y+'</option>').join('')+'</select>'+rep(a,'Отчёт за '+selY+' год')+'<div style="height:8px"></div>'+(rows||'<div class="s">Пока нет записей.</div>');
+$('sel').onchange=x=>{selY=x.target.value;render()}}}
+document.querySelectorAll('.t button').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.t button').forEach(x=>x.classList.toggle('on',x===b));render()});
+$('sp').onclick=()=>{sign=1;$('sp').classList.add('on');$('sm').classList.remove('on')};
+$('sm').onclick=()=>{sign=-1;$('sm').classList.add('on');$('sp').classList.remove('on')};
+$('add').onclick=()=>{const text=$('tx').value.trim(),n=Math.round(Math.abs(parseFloat($('pt').value)));
+if(!text||!n){$('add').textContent='Впиши действие и баллы';setTimeout(()=>$('add').textContent='Записать',1500);return}
+E.push({id:String(Date.now()),t:Date.now(),text,pts:sign*n});saveLocal();$('tx').value='';$('pt').value='';render()};
+$('ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(E)],{type:'application/json'}));a.download='dnevnik-'+mk(new Date())+'.json';a.click()};
+$('im').onchange=async x=>{try{merge(JSON.parse(await x.target.files[0].text()));saveLocal();render()}catch(e){alert('Не удалось прочитать файл')}};
+E=loadLocal();render();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
